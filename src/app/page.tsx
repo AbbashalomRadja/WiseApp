@@ -11,9 +11,9 @@ export default function Home() {
       {/* Header */}
       <header className="flex items-center justify-between p-6 bg-white border-b border-slate-100">
         <div className="flex items-center gap-3">
-          {/* Placeholder untuk round red SainsGila vector logo */}
-          <div className="w-10 h-10 bg-red-600 rounded-full flex items-center justify-center text-white font-bold shadow-sm">
-            SG
+          {/* Neutral Logo */}
+          <div className="w-10 h-10 bg-teal-600 rounded-full flex items-center justify-center text-white shadow-sm">
+            <Wallet size={20} />
           </div>
           <h1 className="text-xl font-bold tracking-tight">WalletWise</h1>
         </div>
@@ -51,7 +51,6 @@ export default function Home() {
           <div className="bg-white rounded-xl shadow-sm border border-slate-100 h-[60vh] flex flex-col overflow-hidden">
             <div className="flex-1 p-4 overflow-y-auto">
               <div className="h-full flex flex-col items-center justify-center text-slate-400 space-y-4">
-                {/* Tempat untuk animasi 2D flat vector (minimalist, no outlines) */}
                 <Wallet size={48} className="opacity-20 mb-2" strokeWidth={1.5} />
                 <p className="text-sm font-medium text-slate-500">Belum ada pengeluaran hari ini.</p>
                 <p className="text-xs text-slate-400">Ketik di bawah untuk mencatat otomatis.</p>
