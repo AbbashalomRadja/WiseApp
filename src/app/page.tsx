@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { MessageSquare, Wallet, Clock, AlertTriangle, Loader2, Send } from "lucide-react";
+import { supabase } from "../lib/supabase";
 
-// Tipe data untuk hasil JSON dari API LLM
 type Transaction = {
+  id?: string;
   amount: number;
   category: string;
   type: string;
@@ -17,38 +18,66 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
 
-  // Fungsi untuk mengirim chat ke LLM API
+  // 1. Ambil data dari Supabase saat aplikasi pertama kali dibuka
+  useEffect(() => {
+    const fetchTransactions = async () => {
+      const { data, error } = await supabase
+        .from("transactions")
+        .select("*")
+        .order("created_at", { ascending: true });
+      
+      if (data) setTransactions(data);
+      if (error) console.error("Gagal memuat data:", error);
+    };
+    fetchTransactions();
+  }, []);
+
+  // 2. Fungsi memproses teks via AI lalu menyimpannya ke Supabase
   const handleSendMessage = async () => {
     if (!inputText.trim() || isLoading) return;
 
     setIsLoading(true);
     try {
+      // Step A: Tanya AI (Gemini)
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: inputText }),
       });
 
-      if (!res.ok) throw new Error("Gagal parsing data");
-
-      const data: Transaction = await res.json();
+      if (!res.ok) throw new Error("Gagal parsing data dari AI");
+      const parsedData: Transaction = await res.json();
       
-      // Masukkan hasil parsing ke dalam daftar transaksi
-      setTransactions((prev) => [...prev, data]);
-      setInputText(""); // Kosongkan input setelah sukses
+      // Step B: Simpan hasil AI ke Supabase
+      const { data: insertedData, error: dbError } = await supabase
+        .from("transactions")
+        .insert([
+          {
+            amount: parsedData.amount,
+            category: parsedData.category,
+            type: parsedData.type,
+            item_name: parsedData.item_name,
+          }
+        ])
+        .select();
+
+      if (dbError) throw dbError;
+
+      // Step C: Update tampilan layar
+      if (insertedData) {
+        setTransactions((prev) => [...prev, insertedData[0]]);
+      }
+      setInputText("");
     } catch (error) {
       console.error(error);
-      alert("Sistem bingung bacanya, coba pakai kalimat yang lebih jelas ya!");
+      alert("Waduh, sistem gagal mencatat. Coba gunakan kalimat yang lebih rapi.");
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Kirim ketika tekan tombol Enter
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
-      handleSendMessage();
-    }
+    if (e.key === "Enter") handleSendMessage();
   };
 
   return (
@@ -107,16 +136,15 @@ export default function Home() {
                         </span>
                       </div>
                       <p className="font-black text-red-500">
-                        - Rp {t.amount.toLocaleString("id-ID")}
+                        - Rp {Number(t.amount).toLocaleString("id-ID")}
                       </p>
                     </div>
                   ))}
                   
-                  {/* Animasi Loading Vektor Nanti Ditaruh Sini */}
                   {isLoading && (
                     <div className="flex flex-col items-center justify-center py-6 text-teal-600 space-y-3">
                       <Loader2 className="animate-spin" size={28} />
-                      <span className="text-xs font-medium animate-pulse text-slate-500">WalletWise sedang mencatat...</span>
+                      <span className="text-xs font-medium animate-pulse text-slate-500">Menyimpan ke database...</span>
                     </div>
                   )}
                 </div>
@@ -131,7 +159,7 @@ export default function Home() {
                   onChange={(e) => setInputText(e.target.value)}
                   onKeyDown={handleKeyDown}
                   disabled={isLoading}
-                  placeholder="Misal: Makan ayam geprek 25rb..." 
+                  placeholder="Misal: Bensin motor 30rb..." 
                   className="flex-1 pl-4 pr-12 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition-all text-sm disabled:opacity-50"
                 />
                 <button 
@@ -154,7 +182,7 @@ export default function Home() {
             <div className="space-y-4">
               <div>
                 <label className="text-sm font-medium text-slate-700">Nama Barang</label>
-                <input type="text" placeholder="Misal: Pen Tablet Baru..." className="w-full mt-1 px-4 py-3 bg-white rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 outline-none text-sm transition-all" />
+                <input type="text" placeholder="Misal: Sepatu baru..." className="w-full mt-1 px-4 py-3 bg-white rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 outline-none text-sm transition-all" />
               </div>
               <div>
                 <label className="text-sm font-medium text-slate-700">Harga (Rp)</label>
